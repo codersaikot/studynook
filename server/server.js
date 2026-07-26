@@ -16,11 +16,24 @@ import bookingRoutes from "./routes/booking.routes.js";
 
 const app = express();
 
+// --- Trust Render's reverse proxy (required for secure cookies + rate-limiter) ---
+app.set("trust proxy", 1);
+
 // --- Security & core middleware ---
 app.use(helmet());
+
+const allowedOrigins = ENV.CLIENT_URL
+  ? ENV.CLIENT_URL.split(",").map((o) => o.trim())
+  : [];
+
 app.use(
   cors({
-    origin: ENV.CLIENT_URL,
+    origin: (origin, callback) => {
+      // Allow requests with no origin (mobile apps, curl, Postman)
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      callback(new Error(`CORS: origin '${origin}' not allowed`));
+    },
     credentials: true,
   })
 );
